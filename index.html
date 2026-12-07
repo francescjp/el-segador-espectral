@@ -4336,19 +4336,21 @@
         if (pl.invulnTimer > 0.95) { headR += 0.38; torsoR += 0.16; armR += 0.35; }
         if (pl.squashY < 0.9) { l1 += 0.25; l2 -= 0.5; r1 += 0.2; r2 -= 0.45; }
 
-        const scy = -(pl.scytheAngle + 0.68);
+        // El dibujo de Vael mira a la DERECHA: los valores de arriba están pensados con "delante = izquierda",
+        // así que torso, cabeza y piernas se invierten; la guadaña barre hacia delante (+x).
+        const scy = pl.scytheAngle + 0.68;
         const attacking = pl.attackState !== 'none';
         const armExtra = scy * (attacking ? 0.35 : 0.12);
-        if (attacking) { torsoR += scy * 0.07; headR += scy * 0.05; }
+        if (attacking) { torsoR -= scy * 0.07; headR -= scy * 0.05; }
 
         pl.tailPhase = (pl.tailPhase || 0) + dt * tailSpeed;
         return {
             root: { y: rootY },
-            torso: { r: torsoR, sy: torsoSy },
-            head: { r: headR, y: headY },
+            torso: { r: -torsoR, sy: torsoSy },
+            head: { r: -headR, y: headY },
             arm: { r: armR + armExtra },
             scythe: { r: scy - armExtra },
-            legL1: { r: l1 }, legL2: { r: l2 }, legR1: { r: r1 }, legR2: { r: r2 },
+            legL1: { r: -l1 }, legL2: { r: -l2 }, legR1: { r: -r1 }, legR2: { r: -r2 },
             tail: { r: tailR, wave: { amp: tailAmp, freq: tailFreq, lift: tailLift, phase: pl.tailPhase } }
         };
     }
@@ -4380,10 +4382,10 @@
             if (!HERO_ORDER_FRONT.length) for (const p of rig.parts) if (p.name !== 'scythe') HERO_ORDER_FRONT.push(p);
             order = HERO_ORDER_FRONT.concat([rig.byName.scythe]);
         }
-        drawRig(ctx, 'hero', pose, { mirror: pl.facing === 1, order });
+        drawRig(ctx, 'hero', pose, { mirror: pl.facing === -1, order });
         // Brillo de los ojos dentro de la calavera (sigue la cabeza)
         const s = rig.scale;
-        ctx.scale(pl.facing === 1 ? -s : s, s);
+        ctx.scale(pl.facing === -1 ? -s : s, s);
         ctx.translate(-rig.anchor[0], -rig.anchor[1]);
         rigApply(ctx, rig.anchor, pose.root);
         rigApply(ctx, rig.byName.torso.pivot, pose.torso);
@@ -5776,7 +5778,7 @@
         ctx.save();
         ctx.translate(HERO.pivotX, HERO.pivotY);
         // El dibujo nativo mira a la izquierda (espejado): el giro se invierte
-        ctx.rotate(-(this.scytheAngle + 0.68));
+        ctx.rotate(this.scytheAngle + 0.68);
         if (glow) {
             ctx.shadowColor = glow;
             ctx.shadowBlur = this.attackState === 'active' ? 22 : 10;
@@ -5801,7 +5803,7 @@
         ctx.rotate(this.bodyTilt + this.flipAngle * this.facing);
         ctx.scale(this.squashX, this.squashY);
         ctx.translate(0, 38 + walkBob);
-        ctx.scale(-this.facing, 1 + breath);
+        ctx.scale(this.facing, 1 + breath);
         if (sway) ctx.transform(1, 0, sway, 1, 0, 0);
 
         const attacking = this.attackState !== 'none';
@@ -5831,7 +5833,7 @@
         ctx.save();
         ctx.globalAlpha = Math.max(0, img.alpha) * 0.55;
         ctx.translate(img.x, img.y);
-        ctx.scale(-img.facing, 1);
+        ctx.scale(img.facing, 1);
         ctx.drawImage(HERO_SPRITES.ghost, HERO.bodyX, HERO.bodyY, HERO.bodyW, HERO.bodyH);
         ctx.restore();
         return true;
