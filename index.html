@@ -4353,8 +4353,18 @@
 
         // El dibujo de Vael mira a la DERECHA: los valores de arriba están pensados con "delante = izquierda",
         // así que torso, cabeza y piernas se invierten; la guadaña barre hacia delante (+x).
-        const scy = pl.scytheAngle + 0.68;
-        const attacking = pl.attackState !== 'none';
+        let scy = pl.scytheAngle + 0.68;
+        let attacking = pl.attackState !== 'none';
+        // Poses de las cinemáticas (victoria, muerte, despertar)
+        const C = pl.cinePose ? pl.cinePose(pl) : null;
+        if (C) {
+            attacking = false;
+            torsoR = C.torsoR ?? 0; torsoSy = C.torsoSy ?? 1; headR = C.headR ?? 0; headY = C.headY ?? 0;
+            armR = C.armR ?? 0; scy = C.scy ?? 0;
+            l1 = C.l1 ?? 0; l2 = C.l2 ?? 0; r1 = C.r1 ?? 0; r2 = C.r2 ?? 0;
+            rootY = C.rootY ?? 0;
+            tailR = C.tailR ?? tailR; tailAmp = C.tailAmp ?? tailAmp; tailSpeed = C.tailSpeed ?? tailSpeed; tailLift = C.tailLift ?? tailLift;
+        }
         const armExtra = scy * (attacking ? 0.35 : 0.12);
         if (attacking) { torsoR -= scy * 0.07; headR -= scy * 0.05; }
 
@@ -4993,7 +5003,7 @@
         }
 
         takeDamage(amount, knockDirX = 1) {
-            if (this.invulnTimer > 0 || this.deathTimer > 0) return;
+            if (this.invulnTimer > 0 || this.deathTimer > 0 || cine.active) return;
             // Contra Malakor no puedes morir: es un combate que está destinado a perderse
             if (activeBoss instanceof MalakorBoss && activeBoss.state === 'fight') amount = Math.min(amount, this.hp - 1);
             this.hp = Math.max(0, this.hp - Math.max(0, amount));
@@ -5010,7 +5020,7 @@
             rumble(0.8, 200);
             spawnHitSparks(this.x, this.y - 34, -Math.PI / 2, 20, '#f43f5e');
             renderHealthMasks(this.hp, this.maxHp);
-            if (this.hp <= 0) this.deathTimer = 0.25;
+            if (this.hp <= 0) startDeathCine();
         }
 
         die() {
@@ -5019,12 +5029,11 @@
             onPlayerDeath();
             lastGroundSafe = { x: lastSafePos.x, y: lastSafePos.y };
             this.respawnAt(lastSafePos.x, lastSafePos.y - 16);
-            announceZone('HAS CAÍDO', 'Despiertas junto al último farol');
         }
 
         hurtAndRespawn() {
             if (this.invulnTimer <= 0) this.takeDamage(1, -this.facing);
-            if (this.hp > 0 && this.deathTimer <= 0) this.respawnAt(lastGroundSafe.x, lastGroundSafe.y - 4);
+            if (this.hp > 0 && !cine.active) this.respawnAt(lastGroundSafe.x, lastGroundSafe.y - 4);
         }
 
         respawnAt(x, y) {
@@ -5715,6 +5724,16 @@
         }
 
         draw(ctx) {
+            if (cine.active) {
+                if (this.cineAlpha !== undefined && this.cineAlpha < 0.999) {
+                    if (this.cineAlpha <= 0.01) return;
+                    ctx.save();
+                    ctx.globalAlpha *= this.cineAlpha;
+                    this._drawCharacter(ctx);
+                    ctx.restore();
+                } else this._drawCharacter(ctx);
+                return;
+            }
             // Parpadeo de invulnerabilidad tras recibir daño
             if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 0) {
                 ctx.save();
@@ -6259,9 +6278,11 @@
         if (celebrate) {
             sound.playUnlockPower();
             const extra = v.def.boss === 'malakor' ? 'Malakor se ha retirado... por ahora' : `Habla con ${v.def.elder.name.split(' ').map(w => w.charAt(0) + w.slice(1).toLowerCase()).join(' ')} en la plaza`;
-            announceZone(`¡${v.def.short.toUpperCase()} LIBERADA!`, extra);
             for (const b of barriers) if (b.village === i) spawnHitSparks(b.x + b.w / 2, G - 120, -Math.PI / 2, 40, v.def.crest);
-            camera.triggerShake(6, 0.3);
+            queueCelebration({
+                title: `¡${v.def.short.toUpperCase()} LIBERADA!`, sub: fmtHints(extra), color: v.def.crest,
+                after: () => announceZone(`¡${v.def.short.toUpperCase()} LIBERADA!`, extra)
+            });
         }
         updateQuestBadge();
         refreshQuestText();
@@ -6382,8 +6403,12 @@
         player.soul = player.maxSoul;
         renderHealthMasks(player.hp, player.maxHp);
         updateSoulUI();
-        sound.playUnlockPower();
         const txt = REWARD_TEXT[type];
+        if (type === 'mask') {
+            queueCelebration({ title: '¡FRAGMENTO DE MÁSCARA!', sub: txt[1], color: '#bae6fd', rayColor: '186, 230, 253', item: 'mask' });
+            return;
+        }
+        sound.playUnlockPower();
         announceZone(sourceName ? `${sourceName.toUpperCase()} — ${txt[0]}` : txt[0], txt[1]);
         spawnHitSparks(player.x, player.y - 40, -Math.PI / 2, 36, '#fde047');
     }
@@ -6926,6 +6951,387 @@
     function getAmbientPitch() {
         const z = zones[currentZoneIndex];
         return z ? BIOMES[z.biome].pitch : 1;
+    }
+    // ============================================================================
+    // 12b. CINEMÁTICAS: CELEBRACIÓN (pueblo liberado / fragmento de máscara) Y MUERTE
+    // ============================================================================
+    const cine = { active: null, queue: [] };
+    const easeOut = (k) => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+    const easeInOut = (k) => { k = Math.max(0, Math.min(1, k)); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+    const lerpN = (a, b, k) => a + (b - a) * k;
+    function lerpPose(A, B, k) {
+        const out = {};
+        for (const key of new Set([...Object.keys(A), ...Object.keys(B)])) out[key] = lerpN(A[key] ?? 0, B[key] ?? 0, k);
+        return out;
+    }
+
+    // Poses de Vael (convención de heroTargetPose)
+    const POSE_TUCK = { l1: 1.15, l2: -1.7, r1: 0.95, r2: -1.55, armR: 0.5, headR: -0.15, scy: 0.2, tailAmp: 40, tailSpeed: 14, tailLift: 40 };
+    const POSE_CROUCH = { l1: 0.7, l2: -1.3, r1: -0.2, r2: -1.0, rootY: 90, torsoR: -0.15, headR: -0.1, armR: -0.2, scy: 0.3 };
+    const POSE_VICTORY = { armR: 1.6, scy: -1.6, torsoR: 0.12, headR: 0.3, l1: -0.4, r1: 0.45, l2: 0, r2: -0.2, rootY: -20, tailAmp: 34, tailSpeed: 5, tailLift: -30 };
+    const POSE_HOLD = { armR: 1.6, scy: -1.3, torsoR: 0.2, headR: 0.45, l1: -0.3, r1: 0.3, l2: 0, r2: -0.15, rootY: -10, tailAmp: 30, tailSpeed: 4, tailLift: -20 };
+    const POSE_HURT = { torsoR: 0.35, headR: 0.4, armR: -0.4, scy: 0.6, l1: -0.3, r1: 0.4, tailAmp: 40, tailSpeed: 12 };
+    const POSE_KNEEL = { l1: 1.2, l2: -2.0, r1: -0.2, r2: -1.5, rootY: 160, torsoR: -0.25, headR: -0.35, armR: -0.3, scy: 0.4, tailAmp: 14, tailSpeed: 2 };
+    const POSE_COLLAPSE = { l1: 1.4, l2: -2.3, r1: 0.2, r2: -1.9, rootY: 220, torsoR: -0.4, headR: -0.5, armR: -0.5, scy: 1.1, tailAmp: 8, tailSpeed: 1 };
+    const POSE_STAND = {};
+
+    function queueCelebration(opts) {
+        cine.queue.push(Object.assign({ type: 'victory' }, opts));
+    }
+
+    function cineBusy() { return !!cine.active; }
+    function cineFreezesWorld() { return !!cine.active; }
+
+    function startCine(c) {
+        c.t = 0;
+        c.baseX = player.x;
+        c.baseY = player.y;
+        cine.active = c;
+        player.vx = 0; player.vy = 0;
+        player.dashTimer = 0; player.attackState = 'none'; player.attackBox = null;
+        player.focusTimer = 0;
+        if (c.type === 'victory') {
+            screenFlash = Math.max(screenFlash, 0.55);
+            sound.playUnlockPower();
+            hitstopTimer = 0;
+        }
+    }
+
+    function startDeathCine() {
+        if (cine.active && cine.active.type === 'death') return;
+        cine.queue.length = 0;
+        if (cine.active) endCine(true);
+        startCine({ type: 'death', facing: player.facing });
+        player.deathTimer = 0;
+        player.invulnTimer = 99;
+        sound.playHurt();
+        rumble(1, 450);
+    }
+
+    function endCine(silent) {
+        const c = cine.active;
+        cine.active = null;
+        player.cinePose = null;
+        player.cineAlpha = 1;
+        player.flipAngle = 0;
+        player.bodyTilt = 0;
+        player.squashX = 1; player.squashY = 1;
+        if (!c) return;
+        if (c.type === 'victory') {
+            player.y = c.baseY;
+            player.invulnTimer = Math.max(player.invulnTimer, 0.6);
+            if (!silent && c.after) c.after();
+        } else if (c.type === 'death') {
+            player.invulnTimer = 1.4;
+        }
+        for (const k in justPressed) justPressed[k] = false;
+    }
+
+    function cineSkipPressed() {
+        return Input.confirmPressed() || Input.attackPressed();
+    }
+
+    // Llamado cada fotograma desde el bucle principal (antes de actualizar el mundo)
+    function updateCine(dt) {
+        if (!cine.active && cine.queue.length && gameState === 'playing' && !dialogueSystem.active && player.deathTimer <= 0) {
+            // Espera a que Vael pise suelo (o a un tiempo prudencial)
+            cine.wait = (cine.wait || 0) + dt;
+            if (player.onGround || cine.wait > 1.2) { cine.wait = 0; startCine(cine.queue.shift()); }
+        }
+        const c = cine.active;
+        if (!c) return;
+        c.t += dt;
+        if (c.type === 'victory') updateVictory(c, dt);
+        else updateDeath(c, dt);
+    }
+
+    // ------------------------------------------------------------ CELEBRACIÓN
+    const V_T = { rise: 0.32, jumpEnd: 1.1, landEnd: 1.3, textIn: 1.3, outStart: 3.6, end: 4.1 };
+    function updateVictory(c, dt) {
+        const t = c.t;
+        player.x = c.baseX;
+        let pose, yOff = 0, flip = 0;
+        if (t < V_T.rise) {
+            // Anticipación: se agacha
+            pose = lerpPose(POSE_STAND, POSE_CROUCH, easeOut(t / V_T.rise));
+            player.squashX = 1 + 0.1 * (t / V_T.rise); player.squashY = 1 - 0.1 * (t / V_T.rise);
+        } else if (t < V_T.jumpEnd) {
+            // Gran salto con voltereta
+            if (!c.jumped) {
+                c.jumped = true;
+                sound.playJump(true);
+                spawnDust(player.x, c.baseY, 18, 140, -60, 'rgba(226, 232, 240, 0.7)');
+            }
+            const k = (t - V_T.rise) / (V_T.jumpEnd - V_T.rise);
+            yOff = -4 * 130 * k * (1 - k);
+            flip = easeInOut(Math.min(1, k * 1.15)) * Math.PI * 2;
+            pose = k < 0.85 ? POSE_TUCK : lerpPose(POSE_TUCK, POSE_CROUCH, (k - 0.85) / 0.15);
+            player.squashX = 1 - 0.08 * Math.sin(k * Math.PI); player.squashY = 1 + 0.12 * Math.sin(k * Math.PI);
+            if (Math.random() < dt * 40) spawnHitSparks(player.x, c.baseY + yOff - 40, Math.random() * Math.PI * 2, 2, c.color || '#fde047');
+        } else if (t < V_T.landEnd) {
+            // Aterrizaje
+            if (!c.landed) {
+                c.landed = true;
+                sound.playLand(1.4);
+                camera.triggerShake(7, 0.25);
+                spawnDust(player.x, c.baseY, 26, 220, -40, 'rgba(226, 232, 240, 0.8)');
+                spawnHitSparks(player.x, c.baseY - 10, -Math.PI / 2, 30, c.color || '#fde047');
+            }
+            const k = (t - V_T.jumpEnd) / (V_T.landEnd - V_T.jumpEnd);
+            pose = lerpPose(POSE_CROUCH, c.item ? POSE_HOLD : POSE_VICTORY, easeOut(k));
+            player.squashX = 1 + 0.14 * (1 - k); player.squashY = 1 - 0.14 * (1 - k);
+        } else {
+            // Pose de victoria con un ligero "respirar"
+            const target = c.item ? POSE_HOLD : POSE_VICTORY;
+            pose = Object.assign({}, target, { headY: Math.sin(t * 3) * 6, rootY: (target.rootY || 0) + Math.sin(t * 3) * 6 });
+            player.squashX = 1; player.squashY = 1;
+            if (!c.cheered) {
+                c.cheered = true;
+                sound.playQuest();
+                screenFlash = Math.max(screenFlash, 0.25);
+            }
+            if (Math.random() < dt * 14) spawnHitSparks(player.x + (Math.random() - 0.5) * 120, c.baseY - 40 - Math.random() * 120, -Math.PI / 2, 1, c.color || '#fde047');
+        }
+        player.y = c.baseY + yOff;
+        player.flipAngle = flip;
+        player.cinePose = () => pose;
+        player.animTime += dt;
+        if ((t > 1.8 && cineSkipPressed()) || t >= V_T.end) endCine(false);
+    }
+
+    // ------------------------------------------------------------ MUERTE
+    const D_T = { hurt: 0.45, kneel: 1.0, fade: 1.8, close: 2.35, swap: 2.45, open: 3.1, rise: 3.9 };
+    function updateDeath(c, dt) {
+        const t = c.t;
+        let pose;
+        player.vx = 0; player.vy = 0;
+        player.facing = c.facing;
+        if (t < D_T.hurt) {
+            pose = lerpPose(POSE_STAND, POSE_HURT, easeOut(t / 0.15));
+            player.cineAlpha = 1;
+        } else if (t < D_T.kneel) {
+            const k = (t - D_T.hurt) / (D_T.kneel - D_T.hurt);
+            pose = lerpPose(POSE_HURT, POSE_KNEEL, easeOut(k));
+            if (!c.knelt && k > 0.6) { c.knelt = true; sound.playLand(0.8); spawnDust(player.x, player.y, 10, 90, -30, 'rgba(148, 163, 184, 0.6)'); }
+        } else if (c.swapped !== true) {
+            const k = Math.min(1, (t - D_T.kneel) / (D_T.fade - D_T.kneel));
+            pose = lerpPose(POSE_KNEEL, POSE_COLLAPSE, easeOut(k));
+            // El cuerpo se deshace en almas que suben
+            player.cineAlpha = 1 - easeInOut(k);
+            if (k < 1 && Math.random() < dt * 60) {
+                particles.push(new Particle(player.x + (Math.random() - 0.5) * 40, player.y - Math.random() * 70, (Math.random() - 0.5) * 30, -60 - Math.random() * 90, 2 + Math.random() * 3, Math.random() < 0.5 ? '#7dd3fc' : '#e0f2fe', 0.9 + Math.random() * 0.6, -40, 0.98));
+            }
+            if (t >= D_T.swap) {
+                // Pantalla en negro: reaparece en el último farol
+                c.swapped = true;
+                player.die();
+                camera.x = Math.max(width * 0.48, Math.min(WORLD.width - width * 0.48, player.x + player.facing * 65));
+                camera.y = Math.min(G - height * 0.25, player.y - 115);
+                c.facing = player.facing;
+                player.cineAlpha = 0;
+            }
+        }
+        if (c.swapped) {
+            const k = Math.max(0, (t - D_T.swap - 0.25) / (D_T.rise - D_T.swap - 0.25));
+            // Se materializa arrodillado y se incorpora
+            player.cineAlpha = easeOut(Math.min(1, k * 1.8));
+            pose = k < 0.45 ? POSE_KNEEL : lerpPose(POSE_KNEEL, POSE_STAND, easeInOut((k - 0.45) / 0.55));
+            if (!c.reformed && k > 0.05) {
+                c.reformed = true;
+                for (let i = 0; i < 26; i++) {
+                    const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 40;
+                    particles.push(new Particle(player.x + Math.cos(a) * r, player.y - 40 + Math.sin(a) * r, -Math.cos(a) * r * 1.6, -Math.sin(a) * r * 1.6, 2.5, '#7dd3fc', 0.6, 0, 1));
+                }
+                sound.playHeal();
+            }
+        }
+        player.cinePose = () => pose;
+        player.animTime += dt;
+        if (t >= D_T.rise) endCine(false);
+    }
+
+    // Zoom de cámara durante las cinemáticas
+    function cineZoom() {
+        const c = cine.active;
+        if (!c) return 1;
+        if (c.type === 'victory') {
+            const kin = easeInOut(c.t / 0.6);
+            const kout = c.t > V_T.outStart ? easeInOut((c.t - V_T.outStart) / (V_T.end - V_T.outStart)) : 0;
+            return 1 + 0.55 * kin * (1 - kout);
+        }
+        if (c.type === 'death') return c.swapped ? 1 + 0.25 * (1 - easeOut((c.t - D_T.swap) / 1.2)) : 1 + 0.35 * easeOut(c.t / D_T.kneel);
+        return 1;
+    }
+
+    function drawMaskItem(ctx, x, y, s, t) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.sin(t * 2) * 0.12);
+        ctx.scale(s, s);
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 60);
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+        g.addColorStop(1, 'rgba(186, 230, 253, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-60, -60, 120, 120);
+        ctx.globalCompositeOperation = 'source-over';
+        // Máscara de hueso con cuernos
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -12); ctx.lineTo(-20, -30); ctx.lineTo(-8, -17);
+        ctx.quadraticCurveTo(0, -20, 8, -17); ctx.lineTo(20, -30); ctx.lineTo(14, -12);
+        ctx.quadraticCurveTo(22, 4, 12, 20); ctx.quadraticCurveTo(0, 26, -12, 20); ctx.quadraticCurveTo(-22, 4, -14, -12);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.ellipse(-7, 0, 4.5, 7, 0.15, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(7, 0, 4.5, 7, -0.15, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(4, -15); ctx.lineTo(1, -8); ctx.lineTo(4, -4); ctx.stroke();
+        ctx.restore();
+    }
+
+    // Capa en coordenadas del mundo (rayos detrás de Vael y objeto en alto). Se llama con la cámara aplicada.
+    function drawCineWorldBehind(ctx) {
+        const c = cine.active;
+        if (!c || c.type !== 'victory') return;
+        const a = easeOut(c.t / 0.5) * (c.t > V_T.outStart ? 1 - easeInOut((c.t - V_T.outStart) / (V_T.end - V_T.outStart)) : 1);
+        if (a <= 0.01) return;
+        ctx.save();
+        ctx.translate(player.x, c.baseY - 50);
+        ctx.rotate(c.t * 0.35);
+        ctx.globalCompositeOperation = 'lighter';
+        const col = c.rayColor || '253, 224, 71';
+        for (let i = 0; i < 14; i++) {
+            ctx.rotate(Math.PI * 2 / 14);
+            const g = ctx.createLinearGradient(0, 0, 0, -420);
+            g.addColorStop(0, `rgba(${col}, ${0.22 * a})`);
+            g.addColorStop(1, `rgba(${col}, 0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-38, -420); ctx.lineTo(38, -420); ctx.lineTo(6, 0); ctx.closePath(); ctx.fill();
+        }
+        const core = ctx.createRadialGradient(0, 0, 10, 0, 0, 160);
+        core.addColorStop(0, `rgba(255, 255, 255, ${0.35 * a})`);
+        core.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = core;
+        ctx.beginPath(); ctx.arc(0, 0, 160, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    }
+
+    function drawCineWorldFront(ctx) {
+        const c = cine.active;
+        if (!c || c.type !== 'victory' || !c.item) return;
+        // El fragmento aparece girando y queda sobre la cabeza de Vael
+        const k = easeOut((c.t - 0.9) / 0.6);
+        if (k <= 0) return;
+        const y = player.y - 150 - (1 - k) * 60 + Math.sin(c.t * 3) * 5;
+        drawMaskItem(ctx, player.x + player.facing * 4, y, 0.6 + 0.7 * k, c.t);
+    }
+
+    // Capa de pantalla (texto, oscurecido, iris)
+    function drawCineOverlay(ctx, camX, camY, zoomK) {
+        const c = cine.active;
+        if (!c) return;
+        const px = (player.x + camX - width / 2) * zoomK + width / 2;
+        const py = (player.y - 40 + camY - height / 2) * zoomK + height / 2;
+        if (c.type === 'victory') {
+            const t = c.t;
+            const out = t > V_T.outStart ? 1 - easeInOut((t - V_T.outStart) / (V_T.end - V_T.outStart)) : 1;
+            // Bandas de cine
+            const band = height * 0.11 * easeOut(t / 0.4) * out;
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, width, band);
+            ctx.fillRect(0, height - band, width, band);
+            if (t > V_T.textIn) {
+                const k = (t - V_T.textIn);
+                ctx.save();
+                ctx.globalAlpha = out;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const title = c.title;
+                const size = Math.min(54, width / Math.max(9, title.length * 0.62));
+                ctx.font = `900 ${size}px Cinzel, Georgia, serif`;
+                // Letras que caen una a una con rebote
+                const widths = [...title].map(ch => ctx.measureText(ch).width);
+                const total = widths.reduce((a, b) => a + b, 0);
+                let x = width / 2 - total / 2;
+                const y = height * 0.2;
+                [...title].forEach((ch, i) => {
+                    const kk = Math.max(0, Math.min(1, (k - i * 0.035) / 0.35));
+                    if (kk <= 0) { x += widths[i]; return; }
+                    const bounce = 1 + Math.sin(kk * Math.PI) * 0.35 * (1 - kk);
+                    const yy = y - (1 - easeOut(kk)) * 40;
+                    ctx.save();
+                    ctx.translate(x + widths[i] / 2, yy);
+                    ctx.scale(bounce, bounce);
+                    ctx.lineWidth = 7;
+                    ctx.strokeStyle = 'rgba(15, 10, 30, 0.95)';
+                    ctx.strokeText(ch, 0, 0);
+                    const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2);
+                    g.addColorStop(0, '#fffbeb');
+                    g.addColorStop(1, c.color || '#fbbf24');
+                    ctx.fillStyle = g;
+                    ctx.fillText(ch, 0, 0);
+                    ctx.restore();
+                    x += widths[i];
+                });
+                if (c.sub && k > 0.6) {
+                    ctx.globalAlpha = out * easeOut((k - 0.6) / 0.4);
+                    ctx.font = `600 ${Math.min(20, size * 0.42)}px Georgia, serif`;
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = 'rgba(15, 10, 30, 0.9)';
+                    ctx.strokeText(c.sub, width / 2, y + size * 0.85);
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillText(c.sub, width / 2, y + size * 0.85);
+                }
+                ctx.restore();
+            }
+            return;
+        }
+        // ---- Muerte ----
+        const t = c.t;
+        // Oscurecimiento rojizo progresivo
+        const dark = c.swapped ? 0 : Math.min(0.55, t * 0.5);
+        if (dark > 0) {
+            const g = ctx.createRadialGradient(px, py, 40, px, py, Math.max(width, height) * 0.75);
+            g.addColorStop(0, 'rgba(20, 0, 10, 0)');
+            g.addColorStop(1, `rgba(30, 0, 12, ${dark + 0.3})`);
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, width, height);
+        }
+        // Iris: se cierra sobre Vael y se abre en el farol
+        let r = null;
+        const R = Math.hypot(width, height);
+        if (!c.swapped && t > D_T.fade - 0.2) r = R * (1 - easeInOut((t - (D_T.fade - 0.2)) / (D_T.close - D_T.fade + 0.2)));
+        else if (c.swapped) r = R * easeInOut((t - D_T.swap - 0.35) / (D_T.open - D_T.swap - 0.35));
+        if (r !== null) {
+            ctx.save();
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.rect(0, 0, width, height);
+            if (r > 0.5) ctx.arc(px, py, r, 0, Math.PI * 2, true);
+            ctx.fill('evenodd');
+            ctx.restore();
+        }
+        // Texto "HAS CAÍDO"
+        const tk = t - (D_T.close - 0.25);
+        if (tk > 0 && t < D_T.open + 0.2) {
+            const a = Math.min(1, tk / 0.3) * (t > D_T.open - 0.3 ? Math.max(0, 1 - (t - (D_T.open - 0.3)) / 0.5) : 1);
+            ctx.save();
+            ctx.globalAlpha = a;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = `900 ${Math.min(48, width / 12)}px Cinzel, Georgia, serif`;
+            ctx.fillStyle = '#e2e8f0';
+            ctx.shadowColor = '#7dd3fc'; ctx.shadowBlur = 18;
+            ctx.fillText('HAS CAÍDO', width / 2, height / 2 - 14);
+            ctx.shadowBlur = 0;
+            ctx.font = `italic 16px Georgia, serif`;
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('Tu alma regresa al último farol...', width / 2, height / 2 + 26);
+            ctx.restore();
+        }
     }
 
     // ============================================================================
@@ -8218,7 +8624,16 @@
         if (gameState === 'playing') {
             updateCurrentZone();
             dialogueSystem.update(dt);
-            if (hitstopTimer > 0) {
+            updateCine(dt);
+            if (cineFreezesWorld()) {
+                // El mundo se congela durante la cinemática; solo se mueven las partículas
+                player.updateCloakVerlet(dt);
+                player.updateRibbonTrail(dt);
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    particles[i].update(dt);
+                    if (particles[i].life <= 0) particles.splice(i, 1);
+                }
+            } else if (hitstopTimer > 0) {
                 hitstopTimer -= dt;
             } else {
                 updateWorldMotion(dt);
@@ -8234,12 +8649,13 @@
                     if (particles[i].life <= 0) particles.splice(i, 1);
                 }
             }
-            checkStoryAutosave();
+            if (!cine.active) checkStoryAutosave();
         }
         if (particles.length > 900) particles.splice(0, particles.length - 900);
 
-        const lookAheadX = player.facing * 65;
-        camera.update(dt, player.x + lookAheadX, player.y - 115);
+        const lookAheadX = cine.active ? 0 : player.facing * 65;
+        camera.update(dt, player.x + lookAheadX, player.y - (cine.active && cine.active.type === 'victory' ? 55 : 115));
+        const cz = cineZoom();
 
         // Todo se dibuja en "unidades de vista": el lienzo se escala al tamaño real de la pantalla
         const pxScale = dpr * zoom;
@@ -8249,6 +8665,7 @@
         ctx.save();
         const camX = Math.round((width / 2 - camera.x + camera.shakeX) * pxScale) / pxScale;
         const camY = Math.round((height / 2 - camera.y + camera.shakeY) * pxScale) / pxScale;
+        if (cz !== 1) { ctx.translate(width / 2, height / 2); ctx.scale(cz, cz); ctx.translate(-width / 2, -height / 2); }
         ctx.translate(camX, camY);
 
         drawWorldAndStructures(ctx, dt);
@@ -8261,7 +8678,9 @@
         drawProjectilesAndFx(ctx);
         drawAfterimages(ctx, dt);
         drawFocusAura(ctx);
+        drawCineWorldBehind(ctx);
         player.draw(ctx);
+        drawCineWorldFront(ctx);
         for (const p of particles) p.draw(ctx);
         drawAbyssMist(ctx);
 
@@ -8292,6 +8711,7 @@
         vignette.addColorStop(1, 'rgba(2, 5, 12, 0.58)');
         ctx.fillStyle = vignette;
         ctx.fillRect(0, 0, width, height);
+        drawCineOverlay(ctx, camX, camY, cz);
 
         for (const k in justPressed) justPressed[k] = false;
     }
@@ -8399,6 +8819,8 @@
         player.soul = Math.max(0, Math.min(player.maxSoul, typeof p.soul === 'number' ? p.soul : 40));
         player.invulnTimer = 1.0;
         player.deathTimer = 0;
+        cine.active = null; cine.queue.length = 0;
+        player.cinePose = null; player.cineAlpha = 1; player.flipAngle = 0;
         player.controlLock = 0;
         player.onGround = false;
         player.wasOnGround = false;
