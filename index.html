@@ -20,8 +20,11 @@
     --color-amber-200: oklch(92.4% 0.12 95.746);
     --color-amber-300: oklch(87.9% 0.169 91.605);
     --color-amber-400: oklch(82.8% 0.189 84.429);
+    --color-emerald-100: oklch(95% 0.052 163.051);
+    --color-emerald-200: oklch(90.5% 0.093 164.15);
     --color-emerald-300: oklch(84.5% 0.143 164.978);
     --color-emerald-400: oklch(76.5% 0.177 163.223);
+    --color-emerald-500: oklch(69.6% 0.17 162.48);
     --color-teal-300: oklch(85.5% 0.138 181.071);
     --color-teal-400: oklch(77.7% 0.152 181.912);
     --color-sky-100: oklch(95.1% 0.026 236.824);
@@ -45,6 +48,7 @@
     --color-slate-950: oklch(12.9% 0.042 264.695);
     --color-white: #fff;
     --spacing: 0.25rem;
+    --container-lg: 32rem;
     --container-xl: 36rem;
     --container-2xl: 42rem;
     --container-4xl: 56rem;
@@ -72,6 +76,7 @@
     --tracking-wide: 0.025em;
     --tracking-wider: 0.05em;
     --tracking-widest: 0.1em;
+    --leading-snug: 1.375;
     --leading-relaxed: 1.625;
     --radius-lg: 0.5rem;
     --radius-xl: 0.75rem;
@@ -421,6 +426,9 @@
   .max-h-\[86vh\] {
     max-height: 86vh;
   }
+  .max-h-\[88vh\] {
+    max-height: 88vh;
+  }
   .min-h-\[3\.5rem\] {
     min-height: 3.5rem;
   }
@@ -471,6 +479,9 @@
   }
   .max-w-4xl {
     max-width: var(--container-4xl);
+  }
+  .max-w-lg {
+    max-width: var(--container-lg);
   }
   .max-w-xl {
     max-width: var(--container-xl);
@@ -545,6 +556,9 @@
   .overflow-y-auto {
     overflow-y: auto;
   }
+  .rounded {
+    border-radius: 0.25rem;
+  }
   .rounded-2xl {
     border-radius: var(--radius-2xl);
   }
@@ -565,6 +579,10 @@
   .border {
     border-style: var(--tw-border-style);
     border-width: 1px;
+  }
+  .border-t {
+    border-top-style: var(--tw-border-style);
+    border-top-width: 1px;
   }
   .border-b {
     border-bottom-style: var(--tw-border-style);
@@ -592,6 +610,18 @@
     border-color: color-mix(in srgb, oklch(87.9% 0.169 91.605) 60%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab, var(--color-amber-300) 60%, transparent);
+    }
+  }
+  .border-emerald-300\/40 {
+    border-color: color-mix(in srgb, oklch(84.5% 0.143 164.978) 40%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-emerald-300) 40%, transparent);
+    }
+  }
+  .border-emerald-300\/60 {
+    border-color: color-mix(in srgb, oklch(84.5% 0.143 164.978) 60%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-emerald-300) 60%, transparent);
     }
   }
   .border-emerald-400\/30 {
@@ -672,6 +702,18 @@
   .bg-emerald-400 {
     background-color: var(--color-emerald-400);
   }
+  .bg-emerald-400\/15 {
+    background-color: color-mix(in srgb, oklch(76.5% 0.177 163.223) 15%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-emerald-400) 15%, transparent);
+    }
+  }
+  .bg-emerald-500\/20 {
+    background-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 20%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-emerald-500) 20%, transparent);
+    }
+  }
   .bg-red-700 {
     background-color: var(--color-red-700);
   }
@@ -695,6 +737,12 @@
   }
   .bg-slate-800 {
     background-color: var(--color-slate-800);
+  }
+  .bg-slate-800\/70 {
+    background-color: color-mix(in srgb, oklch(27.9% 0.041 260.031) 70%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-slate-800) 70%, transparent);
+    }
   }
   .bg-slate-900 {
     background-color: var(--color-slate-900);
@@ -848,6 +896,9 @@
   .px-1 {
     padding-inline: var(--spacing);
   }
+  .px-1\.5 {
+    padding-inline: calc(var(--spacing) * 1.5);
+  }
   .px-2 {
     padding-inline: calc(var(--spacing) * 2);
   }
@@ -878,11 +929,20 @@
   .py-2\.5 {
     padding-block: calc(var(--spacing) * 2.5);
   }
+  .py-3 {
+    padding-block: calc(var(--spacing) * 3);
+  }
+  .pt-3 {
+    padding-top: calc(var(--spacing) * 3);
+  }
   .pb-3 {
     padding-bottom: calc(var(--spacing) * 3);
   }
   .text-center {
     text-align: center;
+  }
+  .text-left {
+    text-align: left;
   }
   .text-right {
     text-align: right;
@@ -928,6 +988,10 @@
     --tw-leading: var(--leading-relaxed);
     line-height: var(--leading-relaxed);
   }
+  .leading-snug {
+    --tw-leading: var(--leading-snug);
+    line-height: var(--leading-snug);
+  }
   .font-bold {
     --tw-font-weight: var(--font-weight-bold);
     font-weight: var(--font-weight-bold);
@@ -968,6 +1032,9 @@
     --tw-tracking: var(--tracking-widest);
     letter-spacing: var(--tracking-widest);
   }
+  .break-all {
+    word-break: break-all;
+  }
   .text-amber-100 {
     color: var(--color-amber-100);
   }
@@ -988,6 +1055,12 @@
   }
   .text-amber-300 {
     color: var(--color-amber-300);
+  }
+  .text-emerald-100 {
+    color: var(--color-emerald-100);
+  }
+  .text-emerald-200 {
+    color: var(--color-emerald-200);
   }
   .text-emerald-300 {
     color: var(--color-emerald-300);
@@ -1104,6 +1177,10 @@
     --tw-shadow: 0 0 15px var(--tw-shadow-color, rgba(0,0,0,0.6));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
+  .shadow-\[0_0_18px_rgba\(56\,189\,248\,0\.35\)\] {
+    --tw-shadow: 0 0 18px var(--tw-shadow-color, rgba(56,189,248,0.35));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
   .shadow-\[0_0_18px_rgba\(244\,63\,94\,0\.35\)\] {
     --tw-shadow: 0 0 18px var(--tw-shadow-color, rgba(244,63,94,0.35));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -1114,6 +1191,10 @@
   }
   .shadow-\[0_0_24px_rgba\(251\,191\,36\,0\.3\)\] {
     --tw-shadow: 0 0 24px var(--tw-shadow-color, rgba(251,191,36,0.3));
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .shadow-\[0_0_50px_rgba\(0\,0\,0\,0\.9\)\,0_0_30px_rgba\(52\,211\,153\,0\.15\)\] {
+    --tw-shadow: 0 0 50px var(--tw-shadow-color, rgba(0,0,0,0.9)), 0 0 30px var(--tw-shadow-color, rgba(52,211,153,0.15));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .shadow-\[0_0_50px_rgba\(0\,0\,0\,0\.9\)\,0_0_30px_rgba\(251\,191\,36\,0\.15\)\] {
@@ -1214,8 +1295,24 @@
         background-color: color-mix(in oklab, var(--color-amber-400) 35%, transparent);
       }
     }
+    .hover\:bg-emerald-500\/30:hover {
+      background-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 30%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-emerald-500\/30:hover {
+        background-color: color-mix(in oklab, var(--color-emerald-500) 30%, transparent);
+      }
+    }
     .hover\:bg-slate-700:hover {
       background-color: var(--color-slate-700);
+    }
+    .hover\:bg-slate-700\/80:hover {
+      background-color: color-mix(in srgb, oklch(37.2% 0.044 257.287) 80%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-slate-700\/80:hover {
+        background-color: color-mix(in oklab, var(--color-slate-700) 80%, transparent);
+      }
     }
     .hover\:bg-slate-900\/95:hover {
       background-color: color-mix(in srgb, oklch(20.8% 0.042 265.755) 95%, transparent);
@@ -2007,6 +2104,11 @@
 
     <!-- Botones Discretos Superiores Derechos: Mapa del Reino y Audio -->
     <div class="fixed top-4 right-4 md:top-5 md:right-5 z-20 flex items-center gap-2.5">
+        <button id="installBtn" title="Descargar e instalar el juego" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-950/70 hover:bg-slate-900/95 border border-emerald-300/40 text-emerald-200 hover:text-white transition backdrop-blur-md shadow-[0_0_15px_rgba(0,0,0,0.6)] text-xs font-medium">
+            <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4.5 15.5v2.25A2.25 2.25 0 006.75 20h10.5a2.25 2.25 0 002.25-2.25V15.5"></path></svg>
+            <span class="hidden sm:inline font-gothic tracking-wider">Descargar</span>
+        </button>
+
         <button id="questLogBtn" title="Diario de Misiones [Q]" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-950/70 hover:bg-slate-900/95 border border-amber-300/40 text-amber-200 hover:text-white transition backdrop-blur-md shadow-[0_0_15px_rgba(0,0,0,0.6)] text-xs font-medium">
             <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.25v13m0-13C10.8 5.5 9.2 5 7.5 5S4.2 5.5 3 6.25v13C4.2 18.5 5.8 18 7.5 18s3.3.5 4.5 1.25m0-13C13.2 5.5 14.8 5 16.5 5c1.7 0 3.3.5 4.5 1.25v13C19.8 18.5 18.2 18 16.5 18c-1.7 0-3.3.5-4.5 1.25"></path></svg>
             <span class="hidden sm:inline font-gothic tracking-wider">Misiones <span data-hint="quests">[Q]</span></span>
@@ -2065,6 +2167,7 @@
                 </button>
                 <button id="newGameBtn" class="menu-btn">Nueva Partida</button>
                 <button id="controlsBtn" class="menu-btn">Controles</button>
+                <button id="menuInstallBtn" class="menu-btn">Descargar e instalar</button>
             </div>
 
             <!-- Confirmar nueva partida -->
@@ -2193,6 +2296,23 @@
         </div>
     </div>
 
+    <!-- Descargar / instalar el juego -->
+    <div id="installModal" style="z-index: 9000;" class="fixed inset-0 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+        <div class="relative w-full max-w-lg max-h-[88vh] overflow-y-auto bg-gradient-to-b from-slate-900/95 to-slate-950/98 border border-emerald-300/40 rounded-2xl p-5 md:p-6 shadow-[0_0_50px_rgba(0,0,0,0.9),0_0_30px_rgba(52,211,153,0.15)]">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4 gap-3">
+                <div class="flex items-center gap-3">
+                    <img id="installIcon" alt="" class="w-12 h-12 rounded-xl shadow-[0_0_18px_rgba(56,189,248,0.35)]">
+                    <div>
+                        <h2 class="font-gothic text-lg font-bold tracking-widest text-emerald-200">INSTALAR EL JUEGO</h2>
+                        <p id="installDevice" class="font-lore italic text-sm text-slate-300"></p>
+                    </div>
+                </div>
+                <button id="closeInstallBtn" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-slate-200 font-gothic tracking-wider shrink-0">CERRAR</button>
+            </div>
+            <div id="installBody" class="flex flex-col gap-3 text-sm text-slate-200"></div>
+        </div>
+    </div>
+
     <!-- Diario de Misiones -->
     <div id="questModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
         <div class="relative w-full max-w-2xl max-h-[86vh] overflow-y-auto bg-gradient-to-b from-slate-900/95 to-slate-950/98 border border-amber-300/40 rounded-2xl p-5 md:p-6 shadow-[0_0_50px_rgba(0,0,0,0.9),0_0_30px_rgba(251,191,36,0.15)]">
@@ -2245,6 +2365,9 @@
     </div>
 
     <script>
+    // Copia del juego tal como se cargó (para el botón "Descargar archivo")
+    const GAME_SOURCE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const APP_ICON = 'data:image/png;base64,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';
     /**
      * ============================================================================
      * EL SEGADOR ESPECTRAL - LOS SEIS PUEBLOS CONQUISTADOS
@@ -10742,6 +10865,189 @@
         showMainMenu();
         requestAnimationFrame(gameLoop);
     };
+    // ============================================================================
+    // 15. DESCARGAR / INSTALAR COMO APLICACIÓN (PWA)
+    // ============================================================================
+    const PUBLIC_GAME_URL = 'https://francescjp.github.io/el-segador-espectral/';
+    let deferredInstallPrompt = null;
+    let installPrevState = null;
+    const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+    const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+
+    function detectPlatform() {
+        const ua = navigator.userAgent || '';
+        const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const android = /Android/i.test(ua);
+        const mobile = iOS || android || /Mobi/i.test(ua);
+        const firefox = /Firefox|FxiOS/i.test(ua);
+        const samsung = /SamsungBrowser/i.test(ua);
+        const safari = /Safari/i.test(ua) && !/Chrome|CriOS|Edg|OPR|Android|FxiOS/i.test(ua);
+        const edge = /Edg\//.test(ua);
+        let device = iOS ? (/iPad/.test(ua) || navigator.maxTouchPoints > 1 && !/iPhone/.test(ua) ? 'iPad' : 'iPhone') : android ? (/Mobile/.test(ua) ? 'móvil Android' : 'tablet Android') : (/Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'PC con Windows' : 'ordenador');
+        if (/SmartTV|Tizen|Web0S|AFT|CrKey/i.test(ua)) device = 'tele';
+        return { iOS, android, mobile, firefox, samsung, safari, edge, device };
+    }
+
+    // Manifiesto, icono y service worker (solo funcionan servidos por http/https)
+    (function setupPwa() {
+        const head = document.head;
+        const fav = document.createElement('link');
+        fav.rel = 'icon'; fav.type = 'image/png'; fav.href = APP_ICON;
+        head.appendChild(fav);
+        const theme = document.createElement('meta');
+        theme.name = 'theme-color'; theme.content = '#0b1124';
+        head.appendChild(theme);
+        for (const [n, c] of [['apple-mobile-web-app-capable', 'yes'], ['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-status-bar-style', 'black-translucent'], ['apple-mobile-web-app-title', 'Segador']]) {
+            const m = document.createElement('meta'); m.name = n; m.content = c; head.appendChild(m);
+        }
+        if (!isHttp) return;
+        const page = location.pathname.split('/').pop() || 'index.html';
+        const man = document.createElement('link');
+        man.rel = 'manifest';
+        man.href = page.toLowerCase() === 'main.html' ? 'manifest-main.webmanifest' : 'manifest.webmanifest';
+        head.appendChild(man);
+        const apple = document.createElement('link');
+        apple.rel = 'apple-touch-icon'; apple.href = 'apple-touch-icon.png';
+        head.appendChild(apple);
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js?page=' + encodeURIComponent(page)).catch(() => { /* sin modo sin conexión */ });
+            });
+        }
+    })();
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+    });
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        closeInstallModal();
+        showToast('✦ Juego instalado. Ya puedes abrirlo desde tu escritorio o pantalla de inicio');
+        refreshInstallButton();
+    });
+
+    const installBtn = document.getElementById('installBtn');
+    const installModal = document.getElementById('installModal');
+    document.getElementById('installIcon').src = APP_ICON;
+
+    function refreshInstallButton() {
+        // Ya instalado y abierto como app: no hace falta el botón
+        installBtn.classList.toggle('hidden', isStandalone());
+        installBtn.classList.toggle('flex', !isStandalone());
+        const mb = document.getElementById('menuInstallBtn');
+        if (mb) mb.style.display = isStandalone() ? 'none' : '';
+    }
+    refreshInstallButton();
+
+    function downloadGameFile() {
+        try {
+            const blob = new Blob([GAME_SOURCE_HTML], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'El_Segador_Espectral.html';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            showToast('✦ Descargando El_Segador_Espectral.html');
+        } catch (err) {
+            showToast('No se pudo descargar el archivo en este navegador');
+        }
+    }
+
+    function step(n, html) {
+        return `<div class="flex gap-3 items-start"><span class="shrink-0 w-6 h-6 rounded-full bg-emerald-400/15 border border-emerald-300/40 text-emerald-200 text-xs font-bold flex items-center justify-center">${n}</span><p class="font-lore text-base leading-snug text-slate-200">${html}</p></div>`;
+    }
+    const bigBtn = (id, label, sub, primary) => `<button id="${id}" class="w-full text-left px-4 py-3 rounded-xl border ${primary ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-300/60' : 'bg-slate-800/70 hover:bg-slate-700/80 border-slate-600'} transition"><span class="block font-gothic tracking-wider text-sm ${primary ? 'text-emerald-100' : 'text-slate-100'}">${label}</span><span class="block text-xs text-slate-400 mt-0.5">${sub}</span></button>`;
+
+    function renderInstallModal() {
+        const P = detectPlatform();
+        document.getElementById('installDevice').textContent = `Dispositivo detectado: ${P.device}`;
+        const body = document.getElementById('installBody');
+        let html = '';
+        if (isStandalone()) {
+            html += `<p class="font-lore text-base">Ya estás jugando con la aplicación instalada. ✦</p>`;
+        } else if (deferredInstallPrompt) {
+            html += `<p class="font-lore text-base text-slate-300">Instálalo como un programa: tendrá su propio icono, se abrirá en pantalla completa y funcionará sin internet.</p>`;
+            html += bigBtn('doInstallBtn', P.mobile ? 'INSTALAR EN ESTE DISPOSITIVO' : 'INSTALAR EN ESTE ORDENADOR', 'Se añadirá al escritorio / pantalla de inicio', true);
+        } else if (!isHttp) {
+            html += `<p class="font-lore text-base text-slate-300">Estás abriendo el juego como archivo. Para instalarlo como aplicación, ábrelo desde su página web y pulsa este mismo botón allí:</p>`;
+            html += bigBtn('openWebBtn', 'ABRIR LA VERSIÓN WEB', PUBLIC_GAME_URL.replace('https://', ''), true);
+        } else if (P.iOS) {
+            html += `<p class="font-lore text-base text-slate-300">En ${P.device} se instala desde Safari:</p>`;
+            html += step(1, 'Pulsa el botón <b>Compartir</b> <span class="inline-block px-1.5 rounded bg-slate-700 text-xs">⬆︎</span> de la barra de Safari.');
+            html += step(2, 'Elige <b>“Añadir a pantalla de inicio”</b>.');
+            html += step(3, 'Pulsa <b>Añadir</b>. El Segador aparecerá con su icono como cualquier app.');
+            if (!P.safari) html += `<p class="text-xs text-amber-200/80">Si no ves la opción, abre esta página en Safari.</p>`;
+        } else if (P.firefox) {
+            html += `<p class="font-lore text-base text-slate-300">Firefox no permite instalar juegos web como programa. Abre esta misma página en <b>Chrome</b> o <b>Edge</b> y pulsa de nuevo <b>Descargar</b>.</p>`;
+            html += `<p class="text-xs text-slate-400 break-all">${location.href}</p>`;
+        } else if (P.safari) {
+            html += step(1, 'En la barra de menús de Safari abre <b>Archivo</b>.');
+            html += step(2, 'Elige <b>“Añadir al Dock”</b> y confirma.');
+        } else if (P.mobile) {
+            html += step(1, `Abre el menú del navegador <span class="inline-block px-1.5 rounded bg-slate-700 text-xs">⋮</span>${P.samsung ? ' (o ≡)' : ''}.`);
+            html += step(2, 'Pulsa <b>“Instalar aplicación”</b> o <b>“Añadir a pantalla de inicio”</b>.');
+            html += step(3, 'Confirma. El juego aparecerá en tu pantalla de inicio.');
+        } else {
+            html += step(1, `Busca el icono de instalar <span class="inline-block px-1.5 rounded bg-slate-700 text-xs">⊕</span> a la derecha de la barra de direcciones${P.edge ? ' (o menú ⋯ › Aplicaciones)' : ' (o menú ⋮ › Transmitir, guardar y compartir)'}.`);
+            html += step(2, 'Pulsa <b>“Instalar El Segador Espectral”</b>.');
+            html += step(3, 'Se abrirá como un programa y tendrás acceso directo en el escritorio y el menú Inicio.');
+        }
+        html += `<div class="border-t border-slate-800 pt-3 mt-1"></div>`;
+        html += bigBtn('downloadFileBtn', 'DESCARGAR EL ARCHIVO DEL JUEGO', 'Un único archivo .html que funciona sin internet: ábrelo con cualquier navegador o pásalo por WhatsApp o correo', false);
+        body.innerHTML = html;
+        const b1 = document.getElementById('doInstallBtn');
+        if (b1) b1.addEventListener('click', async () => {
+            const ev = deferredInstallPrompt;
+            if (!ev) return;
+            deferredInstallPrompt = null;
+            try {
+                ev.prompt();
+                const res = await ev.userChoice;
+                if (res && res.outcome === 'accepted') closeInstallModal();
+                else renderInstallModal();
+            } catch (err) { renderInstallModal(); }
+        });
+        const b2 = document.getElementById('openWebBtn');
+        if (b2) b2.addEventListener('click', () => window.open(PUBLIC_GAME_URL, '_blank', 'noopener'));
+        document.getElementById('downloadFileBtn').addEventListener('click', downloadGameFile);
+    }
+
+    function openInstallModal() {
+        if (!installModal.classList.contains('hidden')) return;
+        if (gameState === 'playing') {
+            installPrevState = 'playing';
+            gameState = 'install';
+            clearInput();
+        } else installPrevState = null;
+        renderInstallModal();
+        installModal.classList.remove('hidden');
+        installModal.classList.add('flex');
+    }
+    function closeInstallModal() {
+        if (installModal.classList.contains('hidden')) return;
+        installModal.classList.add('hidden');
+        installModal.classList.remove('flex');
+        if (installPrevState === 'playing' && gameState === 'install') {
+            clearInput();
+            lastTimestamp = performance.now();
+            gameState = 'playing';
+        }
+        installPrevState = null;
+    }
+    document.getElementById('menuInstallBtn').addEventListener('click', (e) => { e.currentTarget.blur(); openInstallModal(); });
+    installBtn.addEventListener('click', (e) => { e.currentTarget.blur(); openInstallModal(); });
+    document.getElementById('closeInstallBtn').addEventListener('click', closeInstallModal);
+    installModal.addEventListener('click', (e) => { if (e.target === installModal) closeInstallModal(); });
+    window.addEventListener('keydown', (e) => {
+        if (installModal.classList.contains('hidden')) return;
+        // Con la ventana abierta el teclado no mueve el juego ni los menús de detrás
+        e.stopImmediatePropagation();
+        if (e.code === 'Escape') closeInstallModal();
+    }, true);
 
     </script>
 </body>
